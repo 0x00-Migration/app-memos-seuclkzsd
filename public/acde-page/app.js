@@ -2,3 +2,4 @@
 import './picker.js'
 import './actions.js'
 import './panel.js'
+import './names.js'

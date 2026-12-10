@@ -20,6 +20,23 @@
   box.appendChild(retry)
   document.body.appendChild(box)
 
+  // The content scrolls inside <body> (see page.css). Memos' web client reads the scroll position from the
+  // window and listens for scroll events there (to load more memos near the end of the list, to show
+  // its "back to top" button): give it the position of <body> and pass the events on.
+  var body = document.body
+  ;['scrollY', 'pageYOffset'].forEach(function (name) {
+    try {
+      Object.defineProperty(window, name, { configurable: true, get: function () { return body.scrollTop } })
+    } catch (e) {}
+  })
+  window.scrollTo = window.scroll = function (a, b) {
+    var top = a && typeof a === 'object' ? a.top : b
+    if (typeof top !== 'number') return
+    if (a && typeof a === 'object' && a.behavior === 'smooth' && body.scrollTo) body.scrollTo({ top: top, behavior: 'smooth' })
+    else body.scrollTop = top
+  }
+  body.addEventListener('scroll', function () { window.dispatchEvent(new Event('scroll')) })
+
   var started = false
   function startClient() {
     if (started) return

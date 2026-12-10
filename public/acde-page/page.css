@@ -82,9 +82,13 @@
 .acde-picker-size { opacity: 0.7; white-space: nowrap; }
 .acde-picker-buttons, .acde-dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 
-/* the page fills the window whatever the height of its content */
-html, body { min-height: 100vh; }
-#root { min-height: 100vh; }
+/* The window's content scrolls inside <body>; the document itself never scrolls. In Dopame's page renderer
+   an element with position: fixed moves along when the document scrolls, so with Memos' own layout (the
+   document scrolls) its side bar, menus and dialogs slid away with a long list of memos. boot.js passes
+   the scroll position and scroll events on to the web client, which expects them on the window. */
+html { height: 100%; overflow: hidden; }
+body { height: 100%; overflow-y: auto; }
+#root { min-height: 100%; }
 
 /* the "Dopame 扩展功能" button and dialog (panel.js) */
 #acde-ext-button {
