@@ -40,6 +40,7 @@ acdev install
 | 网页界面的脚本、样式、图片在安装时复制到 `public/`，随包成为应用自己的本地文件；`index.html` 由 JS 后端发出 | Dopame 的页面只从包内文件加载模块脚本，Memos 的界面是模块脚本构成的 | `scripts/unpack.ts` |
 | 后端发出的 `index.html` 比原版多两个标签（启动脚本、适配层样式），Memos 的入口脚本改由启动脚本在服务端就绪后再加上 | 窗口打开时 Memos 可能还没起来；起不来时页面要能说明原因并提供“重试” | `src/server.ts` 的 `indexHtml`，`public/acde-page/boot.js` |
 | 点“Add attachment”“Insert image”等选择文件的入口时，打开应用内的文件选择框，列出“图片、文档、下载、桌面”里的文件；框里另有“改用系统文件对话框…”按钮 | 在我们的虚拟机上系统文件对话框弹不出来（见「已知问题」），附图片是核心功能，不能依赖它；应用内的选择框总管也能读、能点 | `public/acde-page/picker.js` |
+| 页面的根容器带上和 `<body>` 相同的背景色 | 备忘不满一屏时，窗口下半部分是黑的：渲染器在最后一个自带背景的元素下面什么也不画 | `public/acde-page/page.css` |
 | 窗口内容改为在 `<body>` 里滚动，文档本身不滚动；并把滚动位置和滚动事件转给 Memos 的界面 | Dopame 的页面渲染器里，文档一滚动，固定定位的元素会跟着移走：备忘一多，Memos 的侧栏、菜单、对话框就滚出窗口了。Memos 的界面靠窗口的滚动事件加载更多备忘，所以要转给它 | `public/acde-page/page.css`，`public/acde-page/boot.js` |
 | 备忘里指向其他网站的链接（以及 `window.open` 打开的站外地址）交给系统默认浏览器，窗口下方短暂提示“已在系统浏览器中打开：…” | 应用窗口没有地址栏和后退，在窗口里跟着链接走会把 Memos 换成那个网站，回不来 | `public/acde-page/links.js` |
 | 备忘输入框补了名字（`aria-label`“备忘输入框 Memo editor”），列表里每条备忘的正文也补了名字（“备忘 Memo: 第一行”） | 它们在 Memos 里是没有名字的 `role="textbox"` 元素，总管靠名字找控件、分辨是哪一条 | `public/acde-page/names.js` |

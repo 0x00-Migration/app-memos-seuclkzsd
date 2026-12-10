@@ -88,7 +88,9 @@
    the scroll position and scroll events on to the web client, which expects them on the window. */
 html { height: 100%; overflow: hidden; }
 body { height: 100%; overflow-y: auto; }
-#root { min-height: 100%; }
+#root { min-height: 100%; background-color: inherit; }
+/* (#root takes the page's background colour from <body>: the renderer paints nothing below the last
+   element that has a background of its own, so with a short list the lower part of the window was black) */
 
 /* the "Dopame 扩展功能" button and dialog (panel.js) */
 #acde-ext-button {
