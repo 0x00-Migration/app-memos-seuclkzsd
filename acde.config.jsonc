@@ -9,7 +9,8 @@
   "size": [1080, 700],
   // fs: the in-page file chooser (public/acde-page/picker.js) lists these folders of the user, so that a picture
   // or file can be attached to a memo; the export and backup features write into Documents/Memos.
-  "capabilities": { "fs": { "roots": ["pictures", "documents", "downloads", "desktop"] } },
+  // openFiles: links to other sites are handed to the system's default browser (public/acde-page/links.js).
+  "capabilities": { "fs": { "roots": ["pictures", "documents", "downloads", "desktop"] }, "openFiles": true },
   "optional": [],
   "services": [],
   "requests": [],
