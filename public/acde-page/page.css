@@ -1,0 +1,87 @@
+/* The adapter's own styles. */
+#acde-boot {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font: 15px/1.5 system-ui, sans-serif;
+  color: #555;
+  background: #fafafa;
+  z-index: 2147483000;
+  padding: 24px;
+  text-align: center;
+  white-space: pre-wrap;
+}
+#acde-boot button {
+  padding: 6px 18px;
+  border: 1px solid #999;
+  border-radius: 6px;
+  background: #fff;
+  color: #222;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* the file chooser (picker.js) and the other dialogs of the adapter */
+#acde-picker, .acde-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.35);
+  font: 14px/1.5 system-ui, sans-serif;
+  pointer-events: auto;
+}
+.acde-picker-panel, .acde-dialog-panel {
+  width: min(560px, calc(100vw - 48px));
+  max-height: calc(100vh - 96px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  border-radius: 12px;
+  background: Canvas;
+  color: CanvasText;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+}
+.acde-picker-panel h2, .acde-dialog-panel h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.acde-picker-panel button, .acde-dialog-panel button {
+  padding: 5px 12px;
+  border: 1px solid color-mix(in srgb, CanvasText 30%, transparent);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.acde-picker-panel button:disabled, .acde-dialog-panel button:disabled { opacity: 0.45; cursor: default; }
+.acde-picker-panel button.acde-primary, .acde-dialog-panel button.acde-primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+.acde-picker-places { display: flex; gap: 6px; flex-wrap: wrap; }
+.acde-picker-places button[aria-pressed='true'] { background: color-mix(in srgb, CanvasText 14%, transparent); font-weight: 600; }
+.acde-picker-bar { display: flex; align-items: center; gap: 10px; }
+.acde-picker-where, .acde-picker-note { margin: 0; opacity: 0.8; }
+.acde-picker-note:empty { display: none; }
+.acde-picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  min-height: 160px;
+  overflow: auto;
+  border: 1px solid color-mix(in srgb, CanvasText 18%, transparent);
+  border-radius: 8px;
+}
+.acde-picker-list li { padding: 2px; }
+.acde-picker-list li > button { width: 100%; display: flex; justify-content: space-between; gap: 12px; text-align: left; border-color: transparent; }
+.acde-picker-list li > button:hover { background: color-mix(in srgb, CanvasText 8%, transparent); }
+.acde-picker-list li > button[aria-pressed='true'] { background: #2563eb; color: #fff; }
+.acde-picker-size { opacity: 0.7; white-space: nowrap; }
+.acde-picker-buttons, .acde-dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+/* the page fills the window whatever the height of its content */
+html, body { min-height: 100vh; }
+#root { min-height: 100vh; }

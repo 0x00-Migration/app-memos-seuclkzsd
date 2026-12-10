@@ -1,27 +1,250 @@
 {
   "$schema": "./acde.config.schema.json",
-  // A window app: a plain web page (index.html), with an optional backend in server.ts. System features come from
-  // acde:* modules (import { fs } from 'acde:fs'), granted by capabilities. For editor types write
-  // /// <reference types="@acde/api/app" /> (the app modules; shell modules are only for desktops and their own apps).
   "type": "app",
-  "id": "my-app",
-  "label": "My App",
-  // icon: a freedesktop icon name (application-x-executable, accessories-calculator …) or an .svg / .png in the project (like "icon.svg"),
-  // copied into the package at build time.
-  "icon": "application-x-executable",
-  "entry": "index.html",
-  // capabilities: the system features the app uses. "fs": true gives the app's private folder and the folders the user
-  // picks for it; name public places in fs.roots, and declaring one is what gives the app access to it:
-  // "fs": { "roots": ["documents"] }
-  // (desktop, documents, downloads, music, pictures, videos).
-  "capabilities": {},
-  // optional: capabilities the app can run without; they are not imported statically but taken with
-  // await import('acde:<name>'), which rejects where the platform lacks them.
+  "id": "memos",
+  "label": "Memos",
+  "icon": "icon.svg",
+  // The pages come from the backend: Memos' own web client, with the Memos server behind it.
+  "entry": "/",
+  "size": [1080, 700],
+  // fs: the in-page file chooser (public/acde-page/picker.js) lists these folders of the user, so that a picture
+  // or file can be attached to a memo; the export and backup features write into Documents/Memos.
+  "capabilities": { "fs": { "roots": ["pictures", "documents", "downloads", "desktop"] } },
   "optional": [],
-  // services: desktop services the app uses (import 'acde:<name>'); not the name of a system module.
   "services": [],
-  // requests: the private requests the app accepts (another app calls open('my-app', { kind: '<name>' }));
-  // schemes: the URL schemes whose links it opens (lower case, without the colon).
   "requests": [],
-  "schemes": []
+  "schemes": [],
+  // actions: what the system agent can ask of the app. Each is answered in public/acde-page/actions.js.
+  "actions": [
+    {
+      "name": "get_status",
+      "description": "Report the state of this Memos: whether it is a new installation that still needs its administrator account, who is signed in, how many memos there are, the tags with their counts and the five newest memos. Call it first; its 'next' field says what to call.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnly": true,
+        "toolRisk": "readOnly"
+      }
+    },
+    {
+      "name": "create_admin_account",
+      "description": "On a new installation, register the first account, which becomes the administrator, and sign it in (the same as Memos' first page). Fails with already_set_up when an administrator exists.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "Sign-in name: letters, digits and hyphens, at most 32 characters"
+          },
+          "password": {
+            "type": "string",
+            "description": "Password of the new account"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sign_in",
+      "description": "Sign in to Memos with an account's username and password, so that the window shows that account's memos. Fails with sign_in_failed when they are wrong.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The account's username"
+          },
+          "password": {
+            "type": "string",
+            "description": "The account's password"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_memo",
+      "description": "Write a new memo. Words in the content that start with # become its tags (\"Buy milk #todo #home\"). A picture or file can be attached at once with 'file' or 'sampleImage'. Returns the memo with its id ('memo'), tags and attachments.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "The memo's text (Markdown). Put #tags in it, like \"Trip notes #travel\"."
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private",
+              "protected",
+              "public"
+            ],
+            "description": "Who can see it: private (default, only the author), protected (signed-in users), public"
+          },
+          "file": {
+            "type": "string",
+            "description": "Optional. A picture or file of the user to attach, named by folder and path, like \"pictures/photo.png\". The folders are pictures, documents, downloads, desktop; list_files shows what is in them."
+          },
+          "sampleImage": {
+            "type": "boolean",
+            "description": "Optional. true attaches the sample picture that comes with the app (use it when the user has no picture at hand)."
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "attach_image",
+      "description": "Attach a picture (or any file) to an existing memo. Give 'file' (a file of the user, like \"pictures/photo.png\") or 'sampleImage': true (the sample picture that comes with the app). The memo keeps the attachments it already has.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "memo": {
+            "type": "string",
+            "description": "The memo's id, as create_memo and search_memos return it in 'memo' (like \"memos/AbCd1234\")"
+          },
+          "file": {
+            "type": "string",
+            "description": "A picture or file of the user, named by folder and path, like \"pictures/photo.png\" (folders: pictures, documents, downloads, desktop; see list_files)"
+          },
+          "sampleImage": {
+            "type": "boolean",
+            "description": "true attaches the sample picture that comes with the app instead of a file"
+          }
+        },
+        "required": [
+          "memo"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_files",
+      "description": "List the files in one of the user's folders that the app can read (pictures, documents, downloads, desktop), to find a picture for create_memo or attach_image.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "\"pictures\" (default), \"documents\", \"downloads\" or \"desktop\", or a folder inside one, like \"pictures/trip\""
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnly": true,
+        "toolRisk": "readOnly"
+      }
+    },
+    {
+      "name": "search_memos",
+      "description": "Find the signed-in user's memos: by tag (filter), by keyword (a word or phrase in the text), or both; without either, the newest memos. Newest first. With only a tag, the window also shows that tag's memos.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": "string",
+            "description": "Only memos with this tag, with or without the leading #, like \"todo\""
+          },
+          "keyword": {
+            "type": "string",
+            "description": "Only memos whose text contains this word or phrase"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "How many memos to return at most (default 20)"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnly": true,
+        "toolRisk": "readOnly"
+      }
+    },
+    {
+      "name": "list_tags",
+      "description": "List the tags the signed-in user's memos have, each with the number of memos, most used first, and the total number of memos.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnly": true,
+        "toolRisk": "readOnly"
+      }
+    },
+    {
+      "name": "update_memo",
+      "description": "Replace the text of an existing memo (its tags follow the #words of the new text).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "memo": {
+            "type": "string",
+            "description": "The memo's id, like \"memos/AbCd1234\""
+          },
+          "content": {
+            "type": "string",
+            "description": "The new text of the memo"
+          }
+        },
+        "required": [
+          "memo",
+          "content"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_memo",
+      "description": "Delete a memo for good, with its attachments.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "memo": {
+            "type": "string",
+            "description": "The memo's id, like \"memos/AbCd1234\""
+          }
+        },
+        "required": [
+          "memo"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "destructive": true,
+        "toolRisk": "destructive"
+      }
+    }
+  ],
+  "backend": {
+    "entry": "src/server.ts",
+    "port": 3000,
+    // vendor/memos: the Memos server (official release binary). vendor/web: the built web client; the
+    // backend sends its index.html. Both are put there by scripts/unpack.ts (on `bun install`) from the
+    // archives in prebuilt/.
+    "files": ["vendor/memos", "vendor/web"]
+  }
 }
