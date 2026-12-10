@@ -85,3 +85,36 @@
 /* the page fills the window whatever the height of its content */
 html, body { min-height: 100vh; }
 #root { min-height: 100vh; }
+
+/* the "Dopame 扩展功能" button and dialog (panel.js) */
+#acde-ext-button {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147482000;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
+  border-radius: 999px;
+  background: Canvas;
+  color: CanvasText;
+  font: 13px/1.4 system-ui, sans-serif;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+}
+.acde-ext-panel { width: min(640px, calc(100vw - 48px)); }
+.acde-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.acde-tabs button[aria-pressed='true'] { background: color-mix(in srgb, CanvasText 14%, transparent); font-weight: 600; }
+.acde-ext-body { overflow: auto; min-height: 180px; display: flex; flex-direction: column; gap: 8px; }
+.acde-ext-body p, .acde-ext-status { margin: 0; }
+.acde-ext-status:empty { display: none; }
+.acde-ext-status { padding: 6px 10px; border-radius: 6px; background: color-mix(in srgb, CanvasText 8%, transparent); }
+.acde-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.acde-row input[type='text'] { padding: 4px 8px; border: 1px solid color-mix(in srgb, CanvasText 30%, transparent); border-radius: 6px; background: transparent; color: inherit; font: inherit; width: 140px; }
+.acde-memo-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.acde-memo-list:empty { display: none; }
+.acde-memo { padding: 8px 10px; border: 1px solid color-mix(in srgb, CanvasText 15%, transparent); border-radius: 8px; }
+.acde-memo-text { white-space: pre-wrap; word-break: break-word; max-height: 9em; overflow: auto; }
+.acde-memo-time { font-size: 12px; opacity: 0.65; }
+.acde-todo { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.acde-todo label { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
+.acde-todo.acde-done label span { text-decoration: line-through; opacity: 0.6; }

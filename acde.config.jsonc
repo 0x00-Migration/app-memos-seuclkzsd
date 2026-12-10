@@ -237,6 +237,130 @@
         "destructive": true,
         "toolRisk": "destructive"
       }
+    },
+    {
+      "name": "review_memos",
+      "description": "Pick a few of the signed-in user's memos at random to read again, and list the memos written on this day in earlier years. (Added by this app.)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "How many random memos (default 3)"
+          },
+          "tag": {
+            "type": "string",
+            "description": "Only among memos with this tag"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnly": true,
+        "toolRisk": "readOnly"
+      }
+    },
+    {
+      "name": "list_todos",
+      "description": "Collect the to-do items (task-list lines like \"- [ ] call the bank\") from all memos of the signed-in user into one list, each with its memo and line. (Added by this app.)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "includeDone": {
+            "type": "boolean",
+            "description": "true also lists the items already ticked off (default false)"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnly": true,
+        "toolRisk": "readOnly"
+      }
+    },
+    {
+      "name": "complete_todo",
+      "description": "Tick off one to-do item found by list_todos: the \"[ ]\" of that line of the memo becomes \"[x]\". With done false it is unticked again. (Added by this app.)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "memo": {
+            "type": "string",
+            "description": "The memo's id, as list_todos gives it (like \"memos/AbCd1234\")"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The item's line in the memo, as list_todos gives it"
+          },
+          "text": {
+            "type": "string",
+            "description": "The item's text, as list_todos gives it; used to find the item when the line is not given or no longer fits"
+          },
+          "done": {
+            "type": "boolean",
+            "description": "true (default) ticks it off, false unticks it"
+          }
+        },
+        "required": [
+          "memo"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "import_text_files",
+      "description": "Make memos of text files in the user's folders: each .md, .markdown or .txt file becomes a memo with the file's text (a long file becomes several). (Added by this app.)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "The files, each named by folder and path, like \"documents/notes/idea.md\" (folders: pictures, documents, downloads, desktop; list_files shows what is there)"
+          },
+          "tag": {
+            "type": "string",
+            "description": "Optional. A tag (one word, without #) added to every imported memo"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "backup_database",
+      "description": "Write a copy of the whole Memos database (all memos, attachments, accounts and settings) into the user's Documents folder, as Memos/memos-backup-<date>-<time>.db. Memos keeps running. (Added by this app.)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_backups",
+      "description": "List the backups backup_database has written to the Documents folder (Memos/), newest first. (Added by this app.)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnly": true,
+        "toolRisk": "readOnly"
+      }
     }
   ],
   "backend": {

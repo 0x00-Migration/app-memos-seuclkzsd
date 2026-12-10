@@ -1,5 +1,5 @@
 // A file chooser inside the page, for every "choose a file" control of Memos (add attachment, insert
-// image, avatar, import).
+// image, avatar, import) and for the adapter's own "import text files" feature.
 //
 // Memos opens the browser's file dialog by clicking a hidden <input type="file">. On Dopame OS that is
 // the system's file dialog; on the machine this app was tested on that dialog never appeared (the
@@ -90,7 +90,7 @@ export function closePicker() {
 }
 
 /** Opens the chooser for a file input. */
-export async function openPicker(input) {
+export async function openPicker(input, options = {}) {
   closePicker()
   const multiple = !!input.multiple
   const accept = input.accept || ''
@@ -104,7 +104,7 @@ export async function openPicker(input) {
   const note = el('p', { class: 'acde-picker-note', role: 'status', 'aria-live': 'polite' })
   const add = el('button', { type: 'button', class: 'acde-primary', text: '添加所选文件', disabled: true, on: { click: confirm } })
   const cancel = el('button', { type: 'button', text: '取消', on: { click: closePicker } })
-  const system = el('button', { type: 'button', text: '改用系统文件对话框…', on: { click: useSystemDialog } })
+  const system = options.pathsOnly ? null : el('button', { type: 'button', text: '改用系统文件对话框…', on: { click: useSystemDialog } })
   const panel = el('div', { class: 'acde-picker-panel' }, [
     title,
     places,
@@ -135,6 +135,13 @@ export async function openPicker(input) {
   async function confirm() {
     if (!state.chosen.size) return
     add.disabled = true
+    if (options.pathsOnly) {
+      // the caller reads the files itself: tell it which ones
+      const picked = [...state.chosen.values()]
+      closePicker()
+      input.dispatchEvent(new CustomEvent('acde-picked', { detail: picked }))
+      return
+    }
     note.textContent = '正在读取…'
     try {
       const files = []
