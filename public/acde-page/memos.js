@@ -1,7 +1,7 @@
 // What the adapter does with Memos' data: memos, tags, attachments, accounts. Used by the actions and by
 // the added features.
 import { fs } from 'acde:fs'
-import { AppError, api, forgetToken, sleep, storeToken, token, waitFor } from './api.js'
+import { AppError, api, sleep, storeToken, token, waitFor } from './api.js'
 import { mimeOf } from './picker.js'
 
 export const FOLDERS = ['pictures', 'documents', 'downloads', 'desktop']
@@ -157,14 +157,6 @@ export async function createAdmin(username, password) {
 // (a moment after the action has answered), so that the window shows the signed-in pages.
 function showSignedIn() {
   setTimeout(() => location.replace('/'), 400)
-}
-
-export async function signOut() {
-  try {
-    await fetch('/memos.api.AuthService/SignOut', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'include', body: '{}' })
-  } catch {}
-  forgetToken()
-  setTimeout(() => location.replace('/auth'), 400)
 }
 
 // ------------------------------------------------------------------ the window

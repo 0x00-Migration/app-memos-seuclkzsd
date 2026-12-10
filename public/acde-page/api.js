@@ -46,13 +46,6 @@ export function storeToken(token, expiresAt) {
   } catch {}
 }
 
-export function forgetToken() {
-  try {
-    localStorage.removeItem(TOKEN_KEY)
-    localStorage.removeItem(EXPIRES_KEY)
-  } catch {}
-}
-
 function storedToken() {
   try {
     const t = localStorage.getItem(TOKEN_KEY)

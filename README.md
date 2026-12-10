@@ -21,10 +21,13 @@ acdev install
 
 然后从应用启动器打开 **Memos**。
 
-- `bun install` 会运行 `scripts/unpack.ts`，把仓库里 `prebuilt/` 下的两个归档解到 `vendor/` 和 `public/`。这一步不联网（归档就在仓库里，按 `prebuilt/SHA256SUMS` 校验）。解开后约 105 MB。
+- `bun install` 会运行 `scripts/unpack.ts`，把仓库里 `prebuilt/` 下的两个归档解到 `vendor/` 和 `public/`。这一步不联网（归档就在仓库里，按 `prebuilt/SHA256SUMS` 校验）。解开后约 110 MB（`vendor/` 98 MB，`public/` 13 MB）。
 - 不需要克隆子模块：`upstream/` 只在重新构建网页界面时用（`scripts/build-web.sh`）。
 - 应用声明了一项能力：读写“图片、文档、下载、桌面”四个文件夹（`fs`）。用途见「改了什么」里的文件选择框。
 - 不需要另外安装任何服务。
+- 第一次打开直接出现“初始化实例”页面（Memos 启动不到 1 秒）。
+
+这四条命令我们在 Dopame OS 虚拟机（acdes 0.2.1-ces.9，Bun 1.4.4，acdev 1.2.3）上从头做过：先移走旧的安装目录、应用数据和页面存储，再 `git clone`（约 10 秒；我们的虚拟机直连 GitHub 会断，这一步走了代理，其余步骤不联网）、`bun install`（约 1 秒）、`acdev install`（约 9 秒），然后在这份安装上做了下面「核心功能怎么验」的全部步骤。
 
 ## 改了什么
 
@@ -37,7 +40,7 @@ acdev install
 | 网页界面的脚本、样式、图片在安装时复制到 `public/`，随包成为应用自己的本地文件；`index.html` 由 JS 后端发出 | Dopame 的页面只从包内文件加载模块脚本，Memos 的界面是模块脚本构成的 | `scripts/unpack.ts` |
 | 后端发出的 `index.html` 比原版多两个标签（启动脚本、适配层样式），Memos 的入口脚本改由启动脚本在服务端就绪后再加上 | 窗口打开时 Memos 可能还没起来；起不来时页面要能说明原因并提供“重试” | `src/server.ts` 的 `indexHtml`，`public/acde-page/boot.js` |
 | 点“Add attachment”“Insert image”等选择文件的入口时，打开应用内的文件选择框，列出“图片、文档、下载、桌面”里的文件；框里另有“改用系统文件对话框…”按钮 | 在我们的虚拟机上系统文件对话框弹不出来（见「已知问题」），附图片是核心功能，不能依赖它；应用内的选择框总管也能读、能点 | `public/acde-page/picker.js` |
-| 页面最小高度设为窗口高度 | 内容不满一屏时，窗口下半部分没有背景色 | `public/acde-page/page.css` |
+| 窗口内容改为在 `<body>` 里滚动，文档本身不滚动；并把滚动位置和滚动事件转给 Memos 的界面 | Dopame 的页面渲染器里，文档一滚动，固定定位的元素会跟着移走：备忘一多，Memos 的侧栏、菜单、对话框就滚出窗口了。Memos 的界面靠窗口的滚动事件加载更多备忘，所以要转给它 | `public/acde-page/page.css`，`public/acde-page/boot.js` |
 | 备忘输入框补了名字（`aria-label`“备忘输入框 Memo editor”） | Memos 的输入框是一个没有名字的 `role="textbox"` 元素，总管靠名字找控件 | `public/acde-page/names.js` |
 | 窗口右下角多一个“⊕ 扩展功能”按钮和“Dopame 扩展功能”对话框；声明 16 个可由总管调用的功能 | 四个新功能的入口；让总管不点界面也能做事 | `public/acde-page/panel.js`、`features.js`、`actions.js`、`memos.js`、`api.js`，`src/features.ts`，`acde.config.jsonc` 的 `actions` |
 
@@ -54,14 +57,16 @@ acdev install
 
 ## 核心功能怎么验
 
-以下每一步都在 Dopame OS 虚拟机（acdes 0.2.1-ces.9，acdev 1.2.3）上做过。
+以下每一步都在 Dopame OS 虚拟机（acdes 0.2.1-ces.9，acdev 1.2.3）上做过。全新安装后主界面是英文（见「已知问题」），下面按英文界面写；括号里是切到简体中文后的名字。
 
-1. **首次注册成为管理员**：第一次打开应用，出现“初始化实例 / 为此实例创建管理员账号”。填用户名和密码，点“创建管理员账号”→ 进入 Memos 主界面（先出现欢迎引导，点 Skip 关掉），左下角显示这个账号名。
-2. **写一条带 #标签 的备忘**：在顶部输入框（提示文字“Any thoughts...”）里写 `今天把 Memos 装进了 Dopame #dopame #测试`，点 Save → 备忘出现在列表最上面，`#dopame`、`#测试` 显示为标签，左边栏 Tags 下出现这两个标签和条数。
-3. **给备忘附一张图片**：点输入框下面的“+”（Add）→ Add attachment → 出现“选择文件”框，默认列出“图片”文件夹 → 点一张图片（比如 `memos-test.png`），点“添加所选文件” → 输入框下出现这张图片的附件 → 写几个字，点 Save → 备忘下面显示这张图片。
-4. **按标签筛选、按关键字搜索**：点左边栏 Tags 下的某个标签（如 `#图片`）→ 列表只剩带这个标签的备忘，上方出现筛选条件，点 Remove filter 取消。点左边栏的放大镜（Search）→ 输入关键字（如 `装进`）→ 点 Search → 列表只剩正文含这个词的备忘。
+1. **首次注册成为管理员**：第一次打开应用，出现“初始化实例 / 为此实例创建管理员账号”（这一页跟随系统语言）。填用户名和密码，点“创建管理员账号” → 出现 Memos 的欢迎引导“Welcome to Memos”，点 Skip 关掉 → 进入主界面，左边栏最下面显示这个账号名。
+2. **写一条带 #标签 的备忘**：在顶部输入框（提示文字“Any thoughts...”）里写 `今天把 Memos 装进了 Dopame #dopame #测试`，点 Save（保存）→ 备忘出现在列表最上面，`#dopame`、`#测试` 显示为标签，左边栏 Tags（标签）下出现这两个标签和条数。
+3. **给备忘附一张图片**：点输入框下面的“+”（名字是 Add）→ Add attachment → 出现“选择文件”框，默认列出“图片”文件夹里的文件 → 点一张图片（“图片”文件夹是空的话，先放一张进去，或点“文档”“下载”“桌面”换文件夹），再点“添加所选文件（1 个）” → 输入框下出现这张图片的附件 → 写几个字，点 Save → 备忘下面显示这张图片。
+4. **按标签筛选、按关键字搜索**：点左边栏 Tags 下的某个标签（如 `#测试`）→ 列表只剩带这个标签的备忘，列表上方出现筛选条件，点 Remove filter（移除筛选）取消。点左边栏上方的放大镜（名字是 Search）→ 在“Search Memos”框里输入关键字（如 `装进`）→ 点 Search → 列表只剩正文含这个词的备忘，同样点 Remove filter 取消。
 
-**数据不丢**：完全退出应用再打开，直接回到已登录的主界面，备忘、标签、图片都在。
+**数据不丢**：完全退出应用再打开，直接回到已登录的主界面，备忘、标签、图片都在。我们另外验证了一项设置：在 Settings → Preferences 把 Language 改成“简体中文”（在下拉框里输入“中文”再选），完全退出再打开，界面仍是中文。
+
+**多条备忘**：我们用 44 条备忘验证过滚动：侧栏留在原地，滚到底会接着加载更早的备忘。
 
 ## 新功能
 
@@ -91,32 +96,45 @@ acdev install
 - **用途**：把 Memos 的整个数据库（全部备忘、附件、账号、设置）一键复制到“文档/Memos”文件夹，文件名带日期时间（`memos-backup-20261210-182035.db`）。备份时 Memos 照常运行（用 SQLite 的 `VACUUM INTO` 取一致的副本）。原项目的导出只含备忘，不含账号和设置，在 Dopame 里它的下载也没有验证（见「已知问题」）。
 - **验证**：点“⊕ 扩展功能”→“备份”→“立即备份” → 提示“备份完成：文档/Memos/memos-backup-….db（… KB，含 N 条备忘、M 个附件）”，下面“已有的备份”多一行；到“文档/Memos”文件夹能看到这个文件。我们另外用 `sqlite3` 打开过备份文件：`pragma integrity_check` 为 ok，`memo` 表的条数与界面一致。
 - 总管功能：`backup_database`、`list_backups`。
-- 应用里**没有**“从备份恢复”的功能。RESTORE_NOTE
+- 应用里**没有**“从备份恢复”的功能。要用备份恢复，只能手工做：完全退出应用，用备份文件替换 `~/.local/share/acde/apps/memos/memos/memos_prod.db`，并删掉同目录下的 `memos_prod.db-wal` 和 `memos_prod.db-shm`，再打开应用。这个手工步骤我们没有验证。
 
 ## 总管
 
 ### 总管能调用
 
-应用声明了 10 个功能（`acde.config.jsonc` 的 `actions`，处理函数在 `public/acde-page/actions.js`）。它们用页面自己的登录状态调用 Memos 的接口；Memos 的界面会自己跟着更新。
+应用声明了 16 个功能（`acde.config.jsonc` 的 `actions`，处理函数在 `public/acde-page/actions.js` 和 `features.js`）。它们用页面自己的登录状态调用 Memos 的接口；Memos 的界面会自己跟着更新。应用没开时系统会先打开它，功能会等 Memos 启动好再执行。
 
 | 功能 | 做什么 | 对应的核心功能 |
 | --- | --- | --- |
-| `get_status` | 报告是否是全新安装、谁在登录、备忘数、标签及条数、最近 5 条备忘 | |
-| `create_admin_account` | 全新安装时注册第一个账号（管理员）并登录 | 1 |
-| `sign_in` | 用用户名和密码登录 | |
-| `create_memo` | 写一条备忘，正文里的 `#词` 成为标签；可同时附一张图片（`file` 或 `sampleImage`） | 2、3 |
-| `attach_image` | 给已有备忘附一张图片：`file` 指用户文件夹里的文件（如 `pictures/photo.png`），或 `sampleImage: true` 用应用自带的示例图片 | 3 |
-| `list_files` | 列出“图片、文档、下载、桌面”里的文件，供上面两个功能选图片 | 3 |
-| `search_memos` | 按标签和/或关键字查找备忘；只给标签时窗口也切到这个标签 | 4 |
+| `get_status` | 报告是否是全新安装、谁在登录、备忘数、标签及条数、最近 5 条备忘；`next` 字段说明下一步该调什么 | |
+| `create_admin_account` | 全新安装时注册第一个账号（管理员）并登录：`username`、`password` | 1 |
+| `sign_in` | 用 `username`、`password` 登录 | |
+| `create_memo` | 写一条备忘：`content` 里的 `#词` 成为标签；可同时附一张图片（`file` 或 `sampleImage`） | 2、3 |
+| `attach_image` | 给已有备忘附一张图片：`memo` 是备忘的 id；`file` 指用户文件夹里的文件（如 `pictures/photo.png`），或 `sampleImage: true` 用应用自带的示例图片 | 3 |
+| `list_files` | 列出“图片、文档、下载、桌面”里的文件，供选图片 | 3 |
+| `search_memos` | 按标签（`tag`）和/或关键字（`keyword`）查找备忘；只给标签时窗口也切到这个标签的筛选 | 4 |
 | `list_tags` | 列出所有标签和条数 | 4 |
 | `update_memo` | 改一条备忘的正文 | |
-| `delete_memo` | 删除一条备忘（标为破坏性操作，系统会先弹确认框） | |
+| `delete_memo` | 删除一条备忘（声明为破坏性操作） | |
+| `review_memos`、`list_todos`、`complete_todo`、`import_text_files`、`backup_database`、`list_backups` | 四个新功能，见「新功能」 | |
 
-验证情况：`get_status`、`create_memo`（含 `sampleImage`）、`attach_image`（含 `file`）、`list_files`、`search_memos`（标签、关键字）、`list_tags`、`update_memo` 都在虚拟机上用 `acdev action memos <功能名> '<JSON>'` 调通。`create_admin_account`、`sign_in`、`delete_memo` 本版还没有验证。
+验证情况（都在虚拟机上）：
+
+- 除 `delete_memo` 外的 15 个功能，都用 `acdev action memos <功能名> '<JSON>'` 调通过，包括出错的情况（未登录时调用返回 `not_signed_in`，密码错返回 `sign_in_failed`，全新安装时 `sign_in` 返回 `needs_setup`，文件不存在返回 `not_found`）。`create_admin_account` 是在全新安装上调的；它和 `sign_in` 成功后窗口会重新载入一次，进入已登录的界面（`create_admin_account` 之后会出现 Memos 的欢迎引导，点 Skip 关掉）。
+- **真正的总管**：对总管说“用 Memos 应用的功能（不要点界面）写一条备忘‘总管测试：买咖啡豆 #购物 #总管’，附上图片文件夹里的 memos-test.png，按标签‘购物’筛选，再搜索关键字‘咖啡豆’”，它依次调用 `get_status`、`list_files`、`create_memo`（带 `file`）、`search_memos`（`tag`）、`search_memos`（`keyword`），每次都成功，没有调错参数。我们测试用的模型和评审时的可能不同。
+- `delete_memo` 调用后停在系统的确认框（破坏性操作要人点“允许”），我们没有点，所以它实际删除的那一步没有验证。
 
 ### 总管能操作
 
-界面元素的名字和角色来自 Memos 自己的界面（按钮、链接、对话框都有名字），应用内的文件选择框也都用了有名字的原生按钮。本版还没有让真正的总管照着核心清单做一遍。
+Memos 自己的界面里，按钮、链接、输入框、对话框大多有名字和角色；适配层补了备忘输入框的名字（“备忘输入框 Memo editor”），应用内的“选择文件”框和“Dopame 扩展功能”对话框都用带名字的原生按钮，状态变化（“备份完成…”“导入完成…”）写成文字。
+
+验证：对总管说“只通过看界面和点击、输入来操作 Memos 窗口，不要调用功能”，让它做核心功能 2、3、4（写一条带 `#工作` 的备忘并保存；写一条带图片的备忘：Add → Add attachment → 在“选择文件”框里点 memos-test.png → “添加所选文件” → Save；点标签“工作”筛选再 Remove filter；点 Search 输入“报告”搜索）。它都做成了，我们事后用 `search_memos` 核对过：带图片的那条备忘确实挂着 memos-test.png。核心功能 1（注册管理员）没有让总管用界面做过，是我们自己用同样的方式（按名字找控件、填字、点击）做的。
+
+已知的限制：
+
+- 应用是被一次功能调用启动的时候，系统把窗口开在“Agent 桌面”上，总管对这种窗口的点击不生效（空白模板应用也一样，是系统行为）；总管自己用“打开应用”开的窗口没有这个问题。这一条是在别的应用上验证的，这个应用上没有再验。
+- 左边栏下方的账号按钮（“Account: 用户名”）：标签多了以后它在侧栏的可滚动区域之外，要把屏幕外的元素也列出来才看得到；我们用 `acdev act … click` 点它没有打开菜单（用鼠标点可以）。核心功能不经过这个菜单。
+- 语言下拉框里的选项很多，直接点屏幕外的选项没有反应；先在框里输入“中文”筛选再点就可以。
 
 ## AI 工具
 
@@ -124,6 +142,9 @@ acdev install
 
 ## 已知问题
 
-- **系统文件对话框没有验证成**：在我们的虚拟机上，页面调用标准的文件选择接口后对话框不出现，调用立刻以“已取消”结束。所以选择文件一律先走应用内的选择框；框里“改用系统文件对话框…”按钮在我们的环境里只会提示“没有打开”。应用内选择框只能看到“图片、文档、下载、桌面”四个文件夹。
-- **界面语言**：初始化页面跟随系统语言显示中文；注册后的主界面是英文（Memos 的账号默认语言），本版没有改。
-- 下载类功能（附件下载、设置里的导出）、录音、地图在 Dopame 上没有验证。
+- **系统文件对话框没有验证成**：在我们的虚拟机上，页面调用标准的文件选择接口后对话框不出现，调用立刻以“已取消”结束。所以选择文件一律先走应用内的选择框；框里“改用系统文件对话框…”按钮在我们的环境里没有验证成功。应用内选择框只能看到“图片、文档、下载、桌面”四个文件夹，单个文件最大 64 MB（平台读文件的上限）；Memos 自己限制单个附件 32 MB。
+- **界面语言**：初始化页面和登录页跟随系统语言；注册后的主界面是英文（Memos 新账号的默认语言），可在 Settings → Preferences → Language 改成中文，改后一直有效。
+- **没有验证的 Memos 功能**：附件下载、设置里的导出和导入（Export & Import）、录音（Record audio）、地图和定位、画图（Markup）、分享链接、Webhook、SSO、AI 设置、多用户和空间。核心清单之外的这些功能我们没有逐个试，其中“下载”类的在 Dopame 页面里很可能不起作用。
+- **整页重新载入**：Memos 在退出登录等少数地方会让窗口整页重新载入；在 Dopame 里这会连带重启应用后端（Memos 服务端），约 1 秒后页面恢复。我们用功能调用触发过多次（登录、注册后），每次都恢复正常；界面上的 Sign out 没有点过。
+- 备份功能没有对应的“恢复”，见「新功能」第 4 条。
+- 总管相关的限制见「总管」一节。
