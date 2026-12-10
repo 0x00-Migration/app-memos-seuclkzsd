@@ -128,6 +128,37 @@ acdev install
 | `delete_memo` | 删除一条备忘（声明为破坏性操作） | |
 | `review_memos`、`list_todos`、`complete_todo`、`import_text_files`、`backup_database`、`list_backups` | 四个新功能，见「新功能」 | |
 
+#### 每个功能的测试数据和预期结果
+
+下面每一行都在虚拟机上按原样调过（`acdev action memos <功能名> '<参数>'`，总管调用时参数相同），“预期结果”就是当时得到的结果（条数这类数字取决于当时已有的备忘，表里按“只做过表中这些步骤”写）。成功时返回 `{"ok": true, "output": {…}}`，下表写的是 `output` 里的内容；失败时返回 `{"error": {"code", "message"}}`。按从上到下的顺序做，后面的行用到前面建的数据。
+
+| 核心功能 | 功能和测试数据 | 预期结果 |
+| --- | --- | --- |
+| 1 注册管理员 | 全新安装上：`get_status` `{}` | `needsSetup: true`，`signedIn: false`，`next` 提示调 `create_admin_account` |
+| 1 | `create_admin_account`，参数两项：`username` 填 `admin`，`password` 填一个自定的密码 | `username: "admin"`，`role: "admin"`，`signedIn: true`；约 1 秒后窗口进入已登录的主界面（先出现欢迎引导）。再调 `get_status`：`needsSetup: false`，`signedIn: true`，`user.username: "admin"` |
+| 1 | 已有管理员后再调 `create_admin_account`（同上参数） | 失败，`code: "already_set_up"` |
+| （登录） | 退出登录后：`sign_in`，`username` 填 `admin`，`password` 填一个错的 | 失败，`code: "sign_in_failed"` |
+| （登录） | `sign_in`，`username` 填 `admin`，`password` 填注册时定的那个 | `signedIn: true`；窗口从登录页进入主界面 |
+| 2 写带标签的备忘 | `create_memo` `{"content":"买咖啡豆 #购物 #todo"}` | `memo` 是新备忘的 id（形如 `memos/A7Vnrhsc…`），`tags: ["购物","todo"]`，`attachments: []`；窗口列表最上面出现这条备忘，左边栏标签里出现 `#购物` |
+| 2、3 | `create_memo` `{"content":"示例图片 #相册","sampleImage":true}` | `tags: ["相册"]`，`attachments` 里有一项 `filename: "sample.png"`、`type: "image/png"`；窗口里这条备忘下面显示一张彩色格子图 |
+| 3 附图片 | `list_files` `{}` | `folder: "pictures"`，`files` 列出“图片”文件夹里的文件，如 `{"file":"pictures/memos-test.png","type":"image/png"}`（要先在“图片”文件夹里放一张图片） |
+| 3 | `attach_image` `{"memo":"<上面“买咖啡豆”那条的 id>","file":"pictures/memos-test.png"}` | `attachments` 里有 `filename: "memos-test.png"`；窗口里这条备忘下面显示这张图片 |
+| 3 | `attach_image` `{"memo":"<同一个 id>","sampleImage":true}` | `attachments` 变成两项：`memos-test.png`、`sample.png`（原有附件保留） |
+| 3 | `attach_image` `{"memo":"<同一个 id>"}`（不给图片） | 失败，`code: "bad_argument"`，提示用 `file` 或 `sampleImage` |
+| 4 按标签筛选 | `search_memos` `{"tag":"购物"}` | `count: 1`，`memos[0].content` 是“买咖啡豆 #购物 #todo”；`note` 说明窗口已切到 `#购物` 的筛选，窗口列表只剩这一条 |
+| 4 按关键字搜索 | `search_memos` `{"keyword":"咖啡豆"}` | `count: 1`，`keyword: "咖啡豆"`，`memos[0]` 是同一条备忘 |
+| 4 | `search_memos` `{"tag":"购物","keyword":"不存在的词"}` | `count: 0`，`memos: []` |
+| 4 | `list_tags` `{}` | `tags` 是 `[{"tag":"购物","memos":1}, …]`，按条数从多到少；`total` 是备忘总数 |
+| （修改） | `update_memo` `{"memo":"<同一个 id>","content":"买咖啡豆和滤纸 #购物"}` | `content` 是新正文，`tags: ["购物"]`，两个附件还在；窗口里这条备忘的文字随之改变 |
+| （删除） | `delete_memo` `{"memo":"<某条备忘的 id>"}` | 系统先弹确认框（破坏性操作）；点“允许”后应返回 `deleted` 和被删备忘的开头文字。确认之后的这一步我们没有验证 |
+| 新功能 1 | `review_memos` `{"count":2}` | `total` 是备忘总数，`random` 里有 2 条随机备忘，`onThisDay` 在全新安装上是 `[]` |
+| 新功能 2 | 先 `create_memo` `{"content":"周末计划 #todo\n- [ ] 买牛奶\n- [ ] 给妈妈打电话"}`，再 `list_todos` `{}` | `count: 2`，`open: 2`，`todos` 两项：`text: "买牛奶"`（`line: 2`）、`text: "给妈妈打电话"`（`line: 3`），各带所在备忘的 id |
+| 新功能 2 | `complete_todo` `{"memo":"<“周末计划”那条的 id>","line":2}` | `done: true`，`text: "买牛奶"`，`content` 里这一行变成 `- [x] 买牛奶`；再调 `list_todos` 只剩“给妈妈打电话” |
+| 新功能 3 | 先在“文档”文件夹放一个 `plain.txt`，再 `import_text_files` `{"files":["documents/plain.txt","documents/none.md"],"tag":"导入"}` | `imported: 1`，`failed: 1`；`results` 里 `plain.txt` 一项 `ok: true` 并给出新备忘的 id，`none.md` 一项 `ok: false`、`error: "no such file"`；窗口列表里出现带 `#导入` 的新备忘 |
+| 新功能 4 | `backup_database` `{}` | `file: "documents/Memos/memos-backup-<日期>-<时间>.tar"`，`memos` 是备忘数，`attachmentFiles` 是附件文件数；“文档/Memos”里出现这个文件 |
+| 新功能 4 | `list_backups` `{}` | `backups` 列出“文档/Memos”里的备份，最新的在前 |
+| （未登录） | 没有登录时调 `create_memo` `{"content":"x"}` | 失败，`code: "not_signed_in"` |
+
 验证情况（都在虚拟机上）：
 
 - 除 `delete_memo` 外的 15 个功能，都用 `acdev action memos <功能名> '<JSON>'` 调通过，包括出错的情况（未登录时调用返回 `not_signed_in`，密码错返回 `sign_in_failed`，全新安装时 `sign_in` 返回 `needs_setup`，文件不存在返回 `not_found`）。`create_admin_account` 是在全新安装上调的；它和 `sign_in` 成功后窗口会重新载入一次，进入已登录的界面（`create_admin_account` 之后会出现 Memos 的欢迎引导，点 Skip 关掉）。
