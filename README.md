@@ -136,7 +136,7 @@ acdev install
 | `search_memos` | 按标签（`tag`）和/或关键字（`keyword`）查找备忘；只给标签时窗口也切到这个标签的筛选 | 4 |
 | `list_tags` | 列出所有标签和条数 | 4 |
 | `update_memo` | 改一条备忘的正文 | |
-| `delete_memo` | 删除一条备忘（声明为破坏性操作） | |
+| `delete_memo` | 删除一条备忘（声明为破坏性操作，系统会先请用户确认） | |
 | `review_memos`、`list_todos`、`complete_todo`、`import_text_files`、`backup_database`、`list_backups` | 四个新功能，见「新功能」 | |
 
 #### 每个功能的测试数据和预期结果
@@ -161,7 +161,7 @@ acdev install
 | 4 | `search_memos` `{"tag":"购物","keyword":"不存在的词"}` | `count: 0`，`memos: []` |
 | 4 | `list_tags` `{}` | `tags` 是 `[{"tag":"购物","memos":1}, …]`，按条数从多到少；`total` 是备忘总数 |
 | （修改） | `update_memo` `{"memo":"<同一个 id>","content":"买咖啡豆和滤纸 #购物"}` | `content` 是新正文，`tags: ["购物"]`，两个附件还在；窗口里这条备忘的文字随之改变 |
-| （删除） | `delete_memo` `{"memo":"<某条备忘的 id>"}` | 系统先弹确认框（破坏性操作）；点“允许”后应返回 `deleted` 和被删备忘的开头文字。确认之后的这一步我们没有验证 |
+| （删除） | 先 `create_memo` `{"content":"这条备忘用来测试删除 #待删"}`，再 `delete_memo` `{"memo":"<它的 id>"}` | 调用先停住，桌面顶部出现“1 件等你”；点开 → “去确认”，确认页写着 app `memos`、action `delete_memo`、risk_kind `destructive`；点“允许”后返回 `deleted: "<它的 id>"` 和 `content`（被删备忘的开头文字）。之后 `get_status` 的 `memoCount` 少 1，`search_memos` `{"tag":"待删"}` 的 `count` 为 0，窗口列表里这条备忘消失。这一行是在虚拟机 B 上做的 |
 | 新功能 1 | `review_memos` `{"count":2}` | `total` 是备忘总数，`random` 里有 2 条随机备忘，`onThisDay` 在全新安装上是 `[]` |
 | 新功能 2 | 先 `create_memo` `{"content":"周末计划 #todo\n- [ ] 买牛奶\n- [ ] 给妈妈打电话"}`，再 `list_todos` `{}` | `count: 2`，`open: 2`，`todos` 两项：`text: "买牛奶"`（`line: 2`）、`text: "给妈妈打电话"`（`line: 3`），各带所在备忘的 id |
 | 新功能 2 | `complete_todo` `{"memo":"<“周末计划”那条的 id>","line":2}` | `done: true`，`text: "买牛奶"`，`content` 里这一行变成 `- [x] 买牛奶`；再调 `list_todos` 只剩“给妈妈打电话” |
@@ -172,9 +172,9 @@ acdev install
 
 验证情况：
 
-- 除 `delete_memo` 外的 15 个功能，都用 `acdev action memos <功能名> '<JSON>'` 调通过，包括出错的情况（未登录时调用返回 `not_signed_in`，密码错返回 `sign_in_failed`，全新安装时 `sign_in` 返回 `needs_setup`，文件不存在返回 `not_found`）。`create_admin_account` 是在全新安装上调的；它和 `sign_in` 成功后窗口会重新载入一次，进入已登录的界面（`create_admin_account` 之后会出现 Memos 的欢迎引导，点 Skip 关掉）。
+- 16 个功能都用 `acdev action memos <功能名> '<JSON>'` 调通过，包括出错的情况（未登录时调用返回 `not_signed_in`，密码错返回 `sign_in_failed`，全新安装时 `sign_in` 返回 `needs_setup`，文件不存在返回 `not_found`）。`create_admin_account` 是在全新安装上调的；它和 `sign_in` 成功后窗口会重新载入一次，进入已登录的界面（`create_admin_account` 之后会出现 Memos 的欢迎引导，点 Skip 关掉）。
 - **真正的总管**：对总管说“用 Memos 应用的功能（不要点界面）写一条备忘‘总管测试：买咖啡豆 #购物 #总管’，附上图片文件夹里的 memos-test.png，按标签‘购物’筛选，再搜索关键字‘咖啡豆’”，它依次调用 `get_status`、`list_files`、`create_memo`（带 `file`）、`search_memos`（`tag`）、`search_memos`（`keyword`），每次都成功，没有调错参数。在最终版本上又让它做了一次，多加两步新功能（“列出所有待办并把‘买牛奶’勾掉”“做一次备份”）：它依次调用 `get_status`、`create_memo`（带 `file`）、`search_memos` 两次、`list_todos`、`complete_todo`、`backup_database`，也都成功。在虚拟机 B 上也让它做了一次（写备忘加附图、按标签筛选、搜索关键字、备份），同样每次调用都成功。我们测试用的模型和评审时的可能不同。
-- `delete_memo` 调用后停在系统的确认框（破坏性操作要人点“允许”），我们没有点，所以它实际删除的那一步没有验证。
+- `delete_memo` 是破坏性操作：调用后停在系统的确认框，要人点“允许”才执行。我们在虚拟机 B 上点了“允许”，备忘被删除，结果见上表“（删除）”一行；点“拒绝”的情况没有试。
 
 ### 总管能操作
 
