@@ -4,7 +4,7 @@
 //   1. review      a few memos picked at random, and the memos written on this day in earlier years
 //   2. to-dos      the task-list items (- [ ] ...) of all memos in one list, to tick off in place
 //   3. import      text and Markdown files of the user's folders become memos
-//   4. backup      a copy of the whole database is written to Documents/Memos
+//   4. backup      the database and the attachment files are written to Documents/Memos as one archive
 import { fs } from 'acde:fs'
 import { AppError, api, serverReady, token } from './api.js'
 import { createMemo, listMemos, memoName, memoOut, splitFile } from './memos.js'
@@ -132,7 +132,7 @@ export async function importTextFiles(files, { tag = '' } = {}) {
 
 export const BACKUP_DIR = 'Memos'
 
-/** Writes a copy of Memos' whole database into Documents/Memos; resolves to where and how much. */
+/** Writes a backup (a tar archive: the database and the attachment files) into Documents/Memos; resolves to where and how much. */
 export async function backup() {
   await serverReady()
   const r = await fetch('/acde/backup', { method: 'POST' })
@@ -140,36 +140,59 @@ export async function backup() {
     const j = await r.json().catch(() => null)
     throw new AppError((j && j.error) || 'backup_failed', (j && j.message) || `the backup failed (${r.status})`)
   }
-  const bytes = new Uint8Array(await r.arrayBuffer())
-  if (bytes.length < 100 || new TextDecoder().decode(bytes.subarray(0, 15)) !== 'SQLite format 3') throw new AppError('backup_failed', 'the backup is not a database file')
+  const expected = Number(r.headers.get('content-length') || 0)
   const d = new Date()
-  const name = `memos-backup-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.db`
+  const name = `memos-backup-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.tar`
   const path = `${BACKUP_DIR}/${name}`
+  // written piece by piece, so that a large archive is never held in memory as a whole
+  let w
   try {
-    if (bytes.length <= 48 * 1024 * 1024) await fs.writeFile('documents', path, bytes, { mkdirs: true, create: 'new' })
-    else {
-      // a large database goes in pieces
-      const w = await fs.openWrite('documents', path, { mkdirs: true, create: 'new' })
-      try {
-        const step = 8 * 1024 * 1024
-        for (let off = 0; off < bytes.length; off += step) await fs.writeChunk(w.id, off, bytes.subarray(off, Math.min(off + step, bytes.length)))
-        await fs.commitWrite(w.id)
-      } catch (e) {
-        await fs.abortWrite(w.id).catch(() => {})
-        throw e
+    w = await fs.openWrite('documents', path, { mkdirs: true, create: 'new' })
+  } catch (e) {
+    throw new AppError('write_failed', `the backup could not be created in the Documents folder: ${e.message || e}`)
+  }
+  let written = 0
+  try {
+    const STEP = 4 * 1024 * 1024
+    let first = true
+    const put = async (bytes) => {
+      if (first) {
+        first = false
+        // the archive starts with the entry of the database
+        if (new TextDecoder().decode(bytes.subarray(0, 13)) !== 'memos_prod.db') throw new AppError('backup_failed', 'the backup is not the expected archive')
+      }
+      for (let off = 0; off < bytes.length; off += STEP) {
+        const piece = bytes.subarray(off, Math.min(off + STEP, bytes.length))
+        await fs.writeChunk(w.id, written, piece)
+        written += piece.length
       }
     }
+    if (r.body && typeof r.body.getReader === 'function') {
+      const reader = r.body.getReader()
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        if (value && value.length) await put(value)
+      }
+    } else await put(new Uint8Array(await r.arrayBuffer()))
+    if (!written || (expected && written !== expected)) throw new AppError('backup_failed', `the backup arrived incomplete (${written} of ${expected} bytes)`)
+    await fs.commitWrite(w.id)
   } catch (e) {
+    await fs.abortWrite(w.id).catch(() => {})
+    if (e instanceof AppError) throw e
     throw new AppError('write_failed', `the backup could not be written to the Documents folder: ${e.message || e}`)
   }
-  return { file: `documents/${path}`, folder: '文档/Memos', name, bytes: bytes.length, memos: Number(r.headers.get('x-memos-count') || 0), attachments: Number(r.headers.get('x-attachment-count') || 0) }
+  return {
+    file: `documents/${path}`, folder: '文档/Memos', name, bytes: written,
+    memos: Number(r.headers.get('x-memos-count') || 0), attachments: Number(r.headers.get('x-attachment-count') || 0), attachmentFiles: Number(r.headers.get('x-file-count') || 0),
+  }
 }
 
 /** the backups in Documents/Memos, newest first */
 export async function listBackups() {
   try {
     const { entries } = await fs.list('documents', BACKUP_DIR)
-    return (entries || []).filter((e) => /^memos-backup-.*\.db$/.test(e.name)).map((e) => ({ file: `documents/${BACKUP_DIR}/${e.name}`, name: e.name, bytes: e.size, modifiedMs: e.modifiedMs })).sort((a, b) => b.name.localeCompare(a.name))
+    return (entries || []).filter((e) => /^memos-backup-.*\.tar$/.test(e.name)).map((e) => ({ file: `documents/${BACKUP_DIR}/${e.name}`, name: e.name, bytes: e.size, modifiedMs: e.modifiedMs })).sort((a, b) => b.name.localeCompare(a.name))
   } catch (e) {
     if (e.code === 'ENOENT') return []
     throw new AppError('failed', `the Documents folder could not be read: ${e.message || e}`)
@@ -212,7 +235,7 @@ export const featureActions = {
   },
   backup_database: async () => {
     const r = await backup()
-    return { ...r, note: `A copy of the whole Memos database (${r.memos} memos, ${r.attachments} attachments, the accounts and settings) is in the Documents folder: Memos/${r.name}` }
+    return { ...r, note: `The backup is in the Documents folder: Memos/${r.name}. It is a tar archive with a copy of Memos' database (${r.memos} memos, the accounts and settings) and the ${r.attachmentFiles} attachment files.` }
   },
   list_backups: async () => ({ backups: await listBackups(), folder: `documents/${BACKUP_DIR}` }),
 }

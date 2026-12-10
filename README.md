@@ -27,7 +27,7 @@ acdev install
 - 不需要另外安装任何服务。
 - 第一次打开直接出现“初始化实例”页面（Memos 启动不到 1 秒）。
 
-这四条命令我们在 Dopame OS 虚拟机（acdes 0.2.1-ces.9，Bun 1.4.4，acdev 1.2.3）上从头做过：先移走旧的安装目录、应用数据和页面存储，再 `git clone`（约 10 秒；我们的虚拟机直连 GitHub 会断，这一步走了代理，其余步骤不联网）、`bun install`（约 1 秒）、`acdev install`（约 9 秒），然后在这份安装上做了下面「核心功能怎么验」的全部步骤。
+这四条命令我们在 Dopame OS 虚拟机（acdes 0.2.1-ces.9，Bun 1.4.4，acdev 1.2.3）上从头做过：先移走旧的安装目录、应用数据和页面存储，再 `git clone`（约 6 秒；我们的虚拟机直连 GitHub 会断，这一步走了代理，其余步骤不联网）、`bun install`（约 1 秒）、`acdev install`（约 2 秒），然后在这份安装上做了下面「核心功能怎么验」的全部步骤。
 
 ## 改了什么
 
@@ -49,7 +49,7 @@ acdev install
 ### 随包带的
 
 - **Memos 服务端** 26.11.3：官方发布的 `memos_26.11.3_linux_amd64.tar.gz`（静态链接的 Go 程序），原样放在 `prebuilt/`，SHA-256 与官方 `checksums.txt` 一致。由应用后端启动，关闭应用时一起结束。
-- 数据库是 Memos 自带的 SQLite，文件在应用数据目录 `~/.local/share/acde/apps/memos/memos/memos_prod.db`；附件按 Memos 的默认设置也存在这个数据库里。安装目录里不写任何东西。
+- 数据都在应用数据目录 `~/.local/share/acde/apps/memos/memos/`：数据库是 Memos 自带的 SQLite（`memos_prod.db`），附件按 Memos 的默认设置存成 `assets/` 下的文件，缩略图缓存在 `.thumbnail_cache/`。安装目录里不写任何东西。
 
 ### 现场安装的
 
@@ -93,10 +93,18 @@ acdev install
 
 ### 4. 备份
 
-- **用途**：把 Memos 的整个数据库（全部备忘、附件、账号、设置）一键复制到“文档/Memos”文件夹，文件名带日期时间（`memos-backup-20261210-182035.db`）。备份时 Memos 照常运行（用 SQLite 的 `VACUUM INTO` 取一致的副本）。原项目的导出只含备忘，不含账号和设置，在 Dopame 里它的下载也没有验证（见「已知问题」）。
-- **验证**：点“⊕ 扩展功能”→“备份”→“立即备份” → 提示“备份完成：文档/Memos/memos-backup-….db（… KB，含 N 条备忘、M 个附件）”，下面“已有的备份”多一行；到“文档/Memos”文件夹能看到这个文件。我们另外用 `sqlite3` 打开过备份文件：`pragma integrity_check` 为 ok，`memo` 表的条数与界面一致。
+- **用途**：把 Memos 的全部数据一键打成一个 tar 归档，放到“文档/Memos”文件夹，文件名带日期时间（如 `memos-backup-20261210-185222.tar`）。归档里是数据库的完整副本 `memos_prod.db`（全部备忘、账号、设置；用 SQLite 的 `VACUUM INTO` 取一致的副本，备份时 Memos 照常运行）和 `assets/` 下的全部附件文件。原项目的导出只含备忘，不含账号和设置，在 Dopame 里它的下载也没有验证（见「已知问题」）。
+- **验证**：点“⊕ 扩展功能”→“备份”→“立即备份” → 提示“备份完成：文档/Memos/memos-backup-….tar（… KB，含 N 条备忘、M 个附件文件）”，下面“已有的备份”多一行；到“文档/Memos”文件夹能看到这个文件。我们另外在虚拟机里用系统的 `tar` 解开过它：`memos_prod.db` 用 `sqlite3` 检查 `pragma integrity_check` 为 ok、`memo` 表条数与界面一致，`assets/` 里的图片与原文件逐字节相同。
 - 总管功能：`backup_database`、`list_backups`。
-- 应用里**没有**“从备份恢复”的功能。要用备份恢复，只能手工做：完全退出应用，用备份文件替换 `~/.local/share/acde/apps/memos/memos/memos_prod.db`，并删掉同目录下的 `memos_prod.db-wal` 和 `memos_prod.db-shm`，再打开应用。这个手工步骤我们没有验证。
+- 应用里**没有**“从备份恢复”的按钮，恢复要手工做：完全退出应用，然后在终端里执行
+
+  ```sh
+  cd ~/.local/share/acde/apps/memos/memos
+  rm -f memos_prod.db-wal memos_prod.db-shm && rm -rf assets
+  tar -xf ~/Documents/Memos/memos-backup-<日期>-<时间>.tar
+  ```
+
+  再打开应用。这三条命令我们在虚拟机上做过一遍：恢复后备忘数回到备份时的数目，备份之后写的备忘没有了，带图片的备忘图片正常显示，登录状态还在。数据库里记的附件路径是绝对路径，所以备份只适合恢复到同一个用户名下的这个应用里。
 
 ## 总管
 
@@ -146,5 +154,5 @@ Memos 自己的界面里，按钮、链接、输入框、对话框大多有名�
 - **界面语言**：初始化页面和登录页跟随系统语言；注册后的主界面是英文（Memos 新账号的默认语言），可在 Settings → Preferences → Language 改成中文，改后一直有效。
 - **没有验证的 Memos 功能**：附件下载、设置里的导出和导入（Export & Import）、录音（Record audio）、地图和定位、画图（Markup）、分享链接、Webhook、SSO、AI 设置、多用户和空间。核心清单之外的这些功能我们没有逐个试，其中“下载”类的在 Dopame 页面里很可能不起作用。
 - **整页重新载入**：Memos 在退出登录等少数地方会让窗口整页重新载入；在 Dopame 里这会连带重启应用后端（Memos 服务端），约 1 秒后页面恢复。我们用功能调用触发过多次（登录、注册后），每次都恢复正常；界面上的 Sign out 没有点过。
-- 备份功能没有对应的“恢复”，见「新功能」第 4 条。
+- 备份功能没有对应的“恢复”按钮，恢复要手工做，见「新功能」第 4 条。
 - 总管相关的限制见「总管」一节。

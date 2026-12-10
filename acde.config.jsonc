@@ -340,7 +340,7 @@
     },
     {
       "name": "backup_database",
-      "description": "Write a copy of the whole Memos database (all memos, attachments, accounts and settings) into the user's Documents folder, as Memos/memos-backup-<date>-<time>.db. Memos keeps running. (Added by this app.)",
+      "description": "Back up everything Memos holds into the user's Documents folder, as Memos/memos-backup-<date>-<time>.tar: a tar archive with a complete copy of the database (all memos, accounts and settings) and all attachment files. Memos keeps running. (Added by this app.)",
       "inputSchema": {
         "type": "object",
         "properties": {},

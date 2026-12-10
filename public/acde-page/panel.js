@@ -176,7 +176,7 @@ async function showBackup(ctx) {
         ctx.say('正在备份…')
         try {
           const r = await backup()
-          ctx.say(`备份完成：文档/Memos/${r.name}（${kb(r.bytes)}，含 ${r.memos} 条备忘、${r.attachments} 个附件）`)
+          ctx.say(`备份完成：文档/Memos/${r.name}（${kb(r.bytes)}，含 ${r.memos} 条备忘、${r.attachmentFiles} 个附件文件）`)
           await refresh()
         } catch (e) {
           ctx.say(`备份失败：${e.message || e}`)
@@ -186,7 +186,7 @@ async function showBackup(ctx) {
     },
   })
   ctx.body.replaceChildren(
-    el('p', { text: '把 Memos 的整个数据库（全部备忘、附件、账号和设置）复制一份到“文档/Memos”文件夹，文件名带日期和时间。备份时不用停下 Memos。备份文件是标准的 SQLite 数据库。' }),
+    el('p', { text: '把 Memos 的全部数据打成一个 tar 归档，放到“文档/Memos”文件夹，文件名带日期和时间。归档里是数据库的完整副本（全部备忘、账号和设置）和所有附件文件。备份时不用停下 Memos。' }),
     el('div', { class: 'acde-row' }, [make]),
     el('p', { text: '“文档/Memos”里已有的备份：' }),
     list,
